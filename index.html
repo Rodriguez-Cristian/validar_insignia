@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Validador de Insignias</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f9f9f9;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 28px;
+      color: #333;
+      margin-bottom: 25px;
+    }
+
+    .input-bar {
+      margin-bottom: 20px;
+    }
+
+    input {
+      width: 70%;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    button {
+      padding: 8px 12px;
+      border: none;
+      background: #007bff;
+      color: white;
+      border-radius: 8px;
+      margin-left: 5px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #0056b3;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      max-width: 700px;
+      margin: auto;
+      display: none; /* Oculto hasta validar */
+    }
+
+    .valid {
+      background: #d4edda;
+      color: #155724;
+      padding: 10px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .valid::before {
+      content: "✔";
+      font-weight: bold;
+      margin-right: 8px;
+    }
+
+    .badge-content {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .badge-content img {
+      width: 120px;
+      height: 120px;
+      border-radius: 8px;
+      border: 2px solid #eee;
+      object-fit: contain;
+    }
+
+    .badge-details {
+      text-align: left;
+    }
+
+    .badge-details h2 {
+      margin: 0;
+      color: #333;
+    }
+
+    .badge-details p {
+      margin: 5px 0;
+      color: #555;
+    }
+
+    a {
+      color: #007bff;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .meta {
+      margin-top: 15px;
+      font-size: 14px;
+      color: #444;
+    }
+
+    #error {
+      color: red;
+      font-weight: bold;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Validación de Insignia 💠</h1>
+
+  <div class="input-bar">
+    <input type="text" id="jsonUrl" placeholder="Pega la URL del JSON aquí" size="80"
+      value="">
+    <button onclick="validarInsignia()">Validar</button>
+  </div>
+
+  <div id="error"></div>
+
+  <div class="card" id="card">
+    <div class="valid">
+      <strong>Válido:</strong> Esta insignia pasó todas las verificaciones.
+    </div>
+
+    <div class="badge-content">
+      <img id="badgeImage" src="" alt="Insignia">
+      <div class="badge-details">
+        <h2 id="badgeTitle"></h2>
+        <p id="badgeDesc"></p>
+        <p><em id="badgeRecipient"></em></p>
+        <p><a id="badgeLink" href="#" target="_blank">Ver detalles completos de la insignia</a></p>
+      </div>
+    </div>
+
+    <div class="meta">
+      <p><strong>Fecha de emisión:</strong> <span id="badgeDate"></span></p>
+      <p><strong>Caducidad:</strong> <span id="badgeExpire"></span></p>
+    </div>
+  </div>
+
+  <script>
+    async function validarInsignia() {
+  const url = document.getElementById('jsonUrl').value;
+  const card = document.getElementById('card');
+  const error = document.getElementById('error');
+
+  card.style.display = "none";
+  error.textContent = "";
+
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error("No se pudo acceder al JSON. Código: " + resp.status);
+    const data = await resp.json();
+
+    // Validar campos esenciales
+    const requiredFields = ["@context","type","id","recipient","badge","verification"];
+    let missing = requiredFields.filter(f => !(f in data));
+    if (missing.length > 0) throw new Error("Faltan campos: " + missing.join(", "));
+
+    // Traer definición del badge
+    const badgeResp = await fetch(data.badge);
+    if (!badgeResp.ok) throw new Error("No se pudo acceder a la definición de la insignia");
+    const badgeDef = await badgeResp.json();
+
+    // Pintar datos
+    document.getElementById("badgeTitle").textContent = badgeDef.name || "Título no disponible";
+    document.getElementById("badgeDesc").textContent = badgeDef.description || "";
+    document.getElementById("badgeRecipient").textContent = "Otorgado a: " + (data.recipient.identity || "Desconocido");
+    document.getElementById("badgeDate").textContent = data.issuedOn ? new Date(data.issuedOn).toLocaleString("es-AR") : "Sin fecha";
+    document.getElementById("badgeExpire").textContent = data.expires ? new Date(data.expires).toLocaleString("es-AR") : "Ninguna (no caduca)";
+    document.getElementById("badgeImage").src = badgeDef.image || "";
+    document.getElementById("badgeLink").href = data.id;
+
+    card.style.display = "block";
+
+  } catch (e) {
+    // Controlar error específico de fetch
+    if (e.message.includes("Failed to fetch")) {
+      error.textContent = "❌ Insignia incorrecta";
+    } else {
+      error.textContent = "❌ Error: " + e.message;
+    }
+  }
+}
+
+  </script>
+</body>
+</html>
